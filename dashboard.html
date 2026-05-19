@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevPanel — Painel de Monitoramento</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f1117;
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #2a2a3a;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: #7c6aff;
+            letter-spacing: 1px;
+        }
+
+        .logo span { color: #e0e0e0; }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #888;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: #1a1d2e;
+            border: 1px solid #2a2a3a;
+            border-radius: 12px;
+            padding: 24px;
+            transition: border-color 0.2s;
+        }
+
+        .card:hover { border-color: #7c6aff; }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .card-icon {
+            font-size: 20px;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #2a2a3a;
+            border-radius: 8px;
+        }
+
+        .card-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #888;
+        }
+
+        .metric-value {
+            font-size: 42px;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+
+        .metric-value span {
+            font-size: 18px;
+            color: #888;
+            font-weight: 400;
+        }
+
+        .metric-sub {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 16px;
+        }
+
+        .bar-bg {
+            background: #2a2a3a;
+            border-radius: 999px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.8s ease;
+        }
+
+        .bar-cpu    { background: linear-gradient(90deg, #7c6aff, #a78bfa); }
+        .bar-mem    { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+        .bar-disco  { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+        .bar-danger { background: linear-gradient(90deg, #ef4444, #f87171) !important; }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 4px;
+        }
+
+        .info-item {
+            background: #2a2a3a;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .info-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .info-value {
+            font-size: 15px;
+            font-weight: 600;
+            color: #e0e0e0;
+        }
+
+        .rede-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .rede-item {
+            background: #2a2a3a;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .rede-label { font-size: 11px; color: #666; margin-bottom: 6px; }
+        .rede-value { font-size: 20px; font-weight: 700; color: #22c55e; }
+        .rede-value.up { color: #f59e0b; }
+
+        .sistema-card {
+            background: #1a1d2e;
+            border: 1px solid #2a2a3a;
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .sistema-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .atualizado {
+            text-align: center;
+            font-size: 12px;
+            color: #444;
+            margin-top: 24px;
+        }
+
+        .loading { opacity: 0.4; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">Dev<span>Panel</span></div>
+    <div class="status">
+        <div class="dot"></div>
+        <span id="hora">Conectando...</span>
+    </div>
+</header>
+
+<div class="grid">
+
+    <!-- CPU -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-icon">🖥️</div>
+            <div class="card-title">CPU</div>
+        </div>
+        <div class="metric-value" id="cpu-uso">--<span>%</span></div>
+        <div class="metric-sub" id="cpu-info">Carregando...</div>
+        <div class="bar-bg">
+            <div class="bar-fill bar-cpu" id="cpu-bar" style="width:0%"></div>
+        </div>
+    </div>
+
+    <!-- Memória -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-icon">🧠</div>
+            <div class="card-title">Memória RAM</div>
+        </div>
+        <div class="metric-value" id="mem-uso">--<span>%</span></div>
+        <div class="metric-sub" id="mem-info">Carregando...</div>
+        <div class="bar-bg">
+            <div class="bar-fill bar-mem" id="mem-bar" style="width:0%"></div>
+        </div>
+        <div class="info-grid" style="margin-top:16px">
+            <div class="info-item">
+                <div class="info-label">Usado</div>
+                <div class="info-value" id="mem-usado">-- GB</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Livre</div>
+                <div class="info-value" id="mem-livre">-- GB</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Disco -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-icon">💾</div>
+            <div class="card-title">Disco</div>
+        </div>
+        <div class="metric-value" id="disco-uso">--<span>%</span></div>
+        <div class="metric-sub" id="disco-info">Carregando...</div>
+        <div class="bar-bg">
+            <div class="bar-fill bar-disco" id="disco-bar" style="width:0%"></div>
+        </div>
+        <div class="info-grid" style="margin-top:16px">
+            <div class="info-item">
+                <div class="info-label">Usado</div>
+                <div class="info-value" id="disco-usado">-- GB</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Livre</div>
+                <div class="info-value" id="disco-livre">-- GB</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rede -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-icon">🌐</div>
+            <div class="card-title">Rede</div>
+        </div>
+        <div class="rede-grid">
+            <div class="rede-item">
+                <div class="rede-label">⬆ Enviado</div>
+                <div class="rede-value up" id="rede-enviado">-- MB</div>
+            </div>
+            <div class="rede-item">
+                <div class="rede-label">⬇ Recebido</div>
+                <div class="rede-value" id="rede-recebido">-- MB</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Sistema -->
+<div class="sistema-card">
+    <div class="card-header">
+        <div class="card-icon">⚙️</div>
+        <div class="card-title">Informações do Sistema</div>
+    </div>
+    <div class="sistema-grid">
+        <div class="info-item">
+            <div class="info-label">Sistema Operacional</div>
+            <div class="info-value" id="sis-os">--</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Hostname</div>
+            <div class="info-value" id="sis-host">--</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Uptime</div>
+            <div class="info-value" id="sis-uptime">--</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Núcleos CPU</div>
+            <div class="info-value" id="sis-nucleos">--</div>
+        </div>
+    </div>
+</div>
+
+<div class="atualizado">Atualizado automaticamente a cada 3 segundos</div>
+
+<script>
+    const API = "http://localhost:8000/metricas";
+
+    function setBar(id, percent) {
+        const bar = document.getElementById(id);
+        bar.style.width = percent + "%";
+        if (percent >= 85) {
+            bar.classList.add("bar-danger");
+        } else {
+            bar.classList.remove("bar-danger");
+        }
+    }
+
+    async function atualizar() {
+        try {
+            const res = await fetch(API);
+            const d = await res.json();
+
+            // CPU
+            document.getElementById("cpu-uso").innerHTML = `${d.cpu.uso_percent}<span>%</span>`;
+            document.getElementById("cpu-info").textContent =
+                `${d.cpu.nucleos_fisicos} núcleos físicos · ${d.cpu.nucleos_logicos} lógicos · ${d.cpu.frequencia_mhz} MHz`;
+            setBar("cpu-bar", d.cpu.uso_percent);
+
+            // Memória
+            document.getElementById("mem-uso").innerHTML = `${d.memoria.uso_percent}<span>%</span>`;
+            document.getElementById("mem-info").textContent = `Total: ${d.memoria.total_gb} GB`;
+            document.getElementById("mem-usado").textContent = `${d.memoria.usado_gb} GB`;
+            document.getElementById("mem-livre").textContent = `${d.memoria.livre_gb} GB`;
+            setBar("mem-bar", d.memoria.uso_percent);
+
+            // Disco
+            document.getElementById("disco-uso").innerHTML = `${d.disco.uso_percent}<span>%</span>`;
+            document.getElementById("disco-info").textContent = `Total: ${d.disco.total_gb} GB`;
+            document.getElementById("disco-usado").textContent = `${d.disco.usado_gb} GB`;
+            document.getElementById("disco-livre").textContent = `${d.disco.livre_gb} GB`;
+            setBar("disco-bar", d.disco.uso_percent);
+
+            // Rede
+            document.getElementById("rede-enviado").textContent = `${d.rede.enviado_mb} MB`;
+            document.getElementById("rede-recebido").textContent = `${d.rede.recebido_mb} MB`;
+
+            // Sistema
+            document.getElementById("sis-os").textContent = d.sistema.sistema_operacional;
+            document.getElementById("sis-host").textContent = d.sistema.hostname;
+            document.getElementById("sis-uptime").textContent = d.sistema.uptime;
+            document.getElementById("sis-nucleos").textContent =
+                `${d.cpu.nucleos_fisicos}F / ${d.cpu.nucleos_logicos}L`;
+
+            document.getElementById("hora").textContent = `Atualizado: ${d.sistema.hora_atual}`;
+
+        } catch (e) {
+            document.getElementById("hora").textContent = "Erro ao conectar com a API";
+        }
+    }
+
+    atualizar();
+    setInterval(atualizar, 3000);
+</script>
+
+</body>
+</html>
